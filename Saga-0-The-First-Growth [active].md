@@ -77,35 +77,17 @@ erDiagram
 
 ### Plan
 
-#### OKR 1 — Data Foundation
-
-| KR | Description | Status |
+| OKR | KR | Status |
 |---|---|---|
-| [KR 1.1 #5](https://github.com/MockaSort-Studio/a2t-mrv/issues/5) | Project entity fully modeled at schema level | ✅ Done |
-| [KR 1.2 #6](https://github.com/MockaSort-Studio/a2t-mrv/issues/6) | Measurement entity fully modeled with provenance enforcement | 🔄 In Progress |
-| [KR 1.3 #7](https://github.com/MockaSort-Studio/a2t-mrv/issues/7) | Raw measurements are append-only at database level | ⬜ Open |
-
-**KR 1.1 items (all done):**
-[#14](https://github.com/MockaSort-Studio/a2t-mrv/issues/14) Schema decisions · [#23](https://github.com/MockaSort-Studio/a2t-mrv/issues/23) `projects` migration · [#24](https://github.com/MockaSort-Studio/a2t-mrv/issues/24) `activities` + `activity_methodologies` migration · [#25](https://github.com/MockaSort-Studio/a2t-mrv/issues/25) `project_parcels` migration
-
-**KR 1.2 items:**
-[#52](https://github.com/MockaSort-Studio/a2t-mrv/issues/52) Add TimescaleDB to devenv + Dockerfile (PR [#54](https://github.com/MockaSort-Studio/a2t-mrv/pull/54) — Review) · [#26](https://github.com/MockaSort-Studio/a2t-mrv/issues/26) `raw_measurements` migration (blocked on #52) · [#27](https://github.com/MockaSort-Studio/a2t-mrv/issues/27) `derived_measurements` + `derived_measurement_sources` migration (blocked on #26)
-
-#### OKR 2 — Developer Data Input
-
-| KR | Description | Status |
-|---|---|---|
-| [KR 2.1 #8](https://github.com/MockaSort-Studio/a2t-mrv/issues/8) | Developer completes project registration without staff intervention | 🔄 Review |
-| [KR 2.2 #9](https://github.com/MockaSort-Studio/a2t-mrv/issues/9) | Both ingestion modes operational with full provenance capture | ⬜ Open |
-| [KR 2.3 #10](https://github.com/MockaSort-Studio/a2t-mrv/issues/10) | Developer submissions visible in admin view within seconds | ⬜ Open |
-
-#### OKR 3 — Admin Visibility
-
-| KR | Description | Status |
-|---|---|---|
-| [KR 3.1 #11](https://github.com/MockaSort-Studio/a2t-mrv/issues/11) | Admin dashboard lists all projects with key metadata | ⬜ Open |
-| [KR 3.2 #12](https://github.com/MockaSort-Studio/a2t-mrv/issues/12) | Admin can browse all measurement records with provenance via UI | ⬜ Open |
-| [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) | Every measurement traceable to its parent project | ⬜ Open |
+| [OKR 1 — Data Foundation #2](https://github.com/MockaSort-Studio/a2t-mrv/issues/2) | [KR 1.1 #5](https://github.com/MockaSort-Studio/a2t-mrv/issues/5) Project entity fully modeled at schema level | ✅ Done |
+| | [KR 1.2 #6](https://github.com/MockaSort-Studio/a2t-mrv/issues/6) Measurement entity fully modeled with provenance enforcement | 🔄 In Progress |
+| | [KR 1.3 #7](https://github.com/MockaSort-Studio/a2t-mrv/issues/7) Raw measurements are append-only at database level | ⬜ Open |
+| [OKR 2 — Developer Data Input #3](https://github.com/MockaSort-Studio/a2t-mrv/issues/3) | [KR 2.1 #8](https://github.com/MockaSort-Studio/a2t-mrv/issues/8) Developer completes project registration without staff intervention | 🔄 Review |
+| | [KR 2.2 #9](https://github.com/MockaSort-Studio/a2t-mrv/issues/9) Both ingestion modes operational with full provenance capture | ⬜ Open |
+| | [KR 2.3 #10](https://github.com/MockaSort-Studio/a2t-mrv/issues/10) Developer submissions visible in admin view within seconds | ⬜ Open |
+| [OKR 3 — Admin Visibility #4](https://github.com/MockaSort-Studio/a2t-mrv/issues/4) | [KR 3.1 #11](https://github.com/MockaSort-Studio/a2t-mrv/issues/11) Admin dashboard lists all projects with key metadata | ⬜ Open |
+| | [KR 3.2 #12](https://github.com/MockaSort-Studio/a2t-mrv/issues/12) Admin can browse all measurement records with provenance via UI | ⬜ Open |
+| | [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) Every measurement traceable to its parent project | ⬜ Open |
 
 ---
 
