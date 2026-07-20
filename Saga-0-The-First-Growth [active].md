@@ -42,14 +42,15 @@ Operators must collect monitoring data from heterogeneous sources (soil samples,
 
 **Entity hierarchy**
 
-```
-projects (Postgres + PostGIS)
-  └── project_parcels        — LPIS snapshot at commissioning (CRCF-36)
-  └── activities (Postgres)
-        └── activity_methodologies  — junction, many methodologies per activity (CRCF-35)
-        └── raw_measurements (TimescaleDB hypertable, partitioned by measured_at)
-              └── derived_measurements (Postgres)
-                    └── derived_measurement_sources  — junction, raw→derived traceability (CRCF-24, -33)
+```mermaid
+erDiagram
+    projects ||--o{ project_parcels : "LPIS snapshot (CRCF-36)"
+    projects ||--o{ activities : "many per project (CRCF-34)"
+    activities ||--o{ activity_methodologies : "many methodologies (CRCF-35)"
+    activities ||--o{ raw_measurements : "append-only hypertable (CRCF-21)"
+    activities ||--o{ derived_measurements : "computed outputs (CRCF-23)"
+    raw_measurements ||--o{ derived_measurement_sources : "single-consumption FK (CRCF-33)"
+    derived_measurements ||--o{ derived_measurement_sources : "source traceability (CRCF-24)"
 ```
 
 **Key design decisions**
@@ -110,5 +111,4 @@ projects (Postgres + PostGIS)
 
 ## Bug Fixes
 
-**Panoramix / #52 — TimescaleDB devenv: `nixpkgs` module option does not exist in devenv**
-Panoramix's CI-loop fix attempt added `nixpkgs.config.allowUnfreePredicate` to `devenv.nix`. devenv does not expose `nixpkgs` as a top-level module option — this caused `The option 'nixpkgs' does not exist` at Nix evaluation time, breaking CI before any build ran. Fixed by removing the block from `devenv.nix` and enabling `allowUnfree: true` in `devenv.yaml` (the documented devenv mechanism for unfree packages). Pushed to branch `hall/panoramix/issue-52`, PR #54.
+_(None yet — saga is active)_
