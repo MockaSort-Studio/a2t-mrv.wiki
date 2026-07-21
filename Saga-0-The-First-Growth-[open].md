@@ -95,14 +95,14 @@ erDiagram
 
 Orthogonal to the MVP use cases above — infrastructure, not a saga use case; no OKR/KR maps to it, and if it later needs specialist dispatch it gets its own KR rather than folding into OKR 1–3.
 
-- **Trigger:** GH Actions on push to `main`, authenticated via a `RAILWAY_TOKEN` repo secret, runs `railway up` against the `a2t-mrv-web` service. Not Railway's native GitHub App auto-deploy — running that alongside our existing test/loc-gate workflow would give two independent triggers and let deploy drift from what CI actually validated.
-- **Build:** Railway builds server-side from a `Dockerfile` in `livedata/` (multi-stage: deps → `MIX_ENV=prod mix release` → slim runtime image). GH Actions uploads source and triggers the deploy — it does not build anything itself.
+- **Build:** GH Actions runs `devenv container build a2t-mrv-web` (nix2container — pure Nix, no Docker daemon, no Dockerfile) to produce the release image from the same Nix closure as `devenv.nix`, then `devenv container copy a2t-mrv-web` pushes it to GHCR. Docker stays reserved for the Hall CI dispatch image (`a2t-mrv-env`) — it is not the build tool for anything that gets deployed. The `containers.a2t-mrv-web` block itself still needs adding to `devenv.nix` — not yet implemented.
+- **Trigger:** the same GH Actions workflow, on push to `main` and authenticated with a `RAILWAY_TOKEN` repo secret, tells the `a2t-mrv-web` Railway service to redeploy from the tag just pushed. Not Railway's native GitHub App auto-deploy, and not Railway's own Nixpacks/Dockerfile build path either — Railway only runs the image devenv produced, it never builds anything itself.
 - **Database:** separate Railway service `a2t-mrv-db`, sourced directly from the public `timescale/timescaledb-ha:pg15-all` image via Railway's "Docker Image" deploy source (pull and run, no build), with a persistent volume. Not Railway's managed Postgres plugin — that's vanilla Postgres, no PostGIS/TimescaleDB.
 - **Networking:** the two services communicate over Railway's private network (`a2t-mrv-db.railway.internal`), never the public internet.
 - **Secrets:** `DATABASE_URL`, `SECRET_KEY_BASE`, and the Basic Auth credential are Railway environment variables set per-service, distinct from the `RAILWAY_TOKEN` GitHub secret, which authorizes only the deploy trigger.
 - **Domain:** placeholder subdomain on mockasort.com via Railway's custom-domain CNAME, pending the real name and DNS host.
 - **Access control:** no application-level auth yet (deferred per Scope, above) — MVP gate is hardcoded HTTP Basic Auth via `Plug.BasicAuth`.
-- **Direction:** this CLI-triggered, Dockerfile-built mechanism is meant to be the same one the real MRV production deploy extends — pointed at a separate Railway environment/service pair — not a disposable dev-only path.
+- **Direction:** this devenv-built, GH Actions-triggered mechanism is meant to be the same one the real MRV production deploy extends — pointed at a separate Railway environment/service pair — not a disposable dev-only path.
 
 ---
 
