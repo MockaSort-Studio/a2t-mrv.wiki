@@ -91,20 +91,31 @@ erDiagram
 
 ### Appendices
 
-**Dev Deployment (Railway)**
+**Dev Deployment**
 
-Orthogonal to the MVP use cases above — infrastructure, not a saga use case; no OKR/KR maps to it, and if it later needs specialist dispatch it gets its own KR rather than folding into OKR 1–3.
+Orthogonal to the MVP use cases above — infrastructure, not a saga use case; no OKR/KR maps to it, and if it later needs specialist dispatch it gets its own KR rather than folding into OKR 1–3. Two candidate paths, neither chosen yet — Path A is the faster starting point, Path B is closer to what a real production deploy looks like. Documented in parallel to expand later, not a decision to make now.
 
-- **Build authority — options considered:**
-  - *devenv → GHCR → Railway pulls:* Pro — devenv stays the single source of truth for the runtime closure, identical to local dev; standard build-once-deploy-everywhere pattern. Con — Railway dropped Nix (Nixpacks → Railpack), so nothing on Railway's side understands devenv; this path still needs a registry hop, and a public GHCR package to avoid the Pro-plan private-registry requirement.
-  - *Railway builds from source (Railpack) — chosen:* Pro — genuinely one hop, no registry, no image to manage; GH Actions only triggers the deploy. Con — the Nix closure `devenv.nix` defines (exact Elixir/Erlang/Postgres-extension versions) is not what's actually running in deploy; Railpack decides the build environment, not us.
-- **Build & Trigger:** GH Actions on push to `main`, authenticated with a `RAILWAY_TOKEN` repo secret, runs `railway up` against the `a2t-mrv-web` service. Railway's own builder (Railpack) builds directly from `livedata/` source — no Dockerfile, no registry, no image we push or manage. Not Railway's native GitHub App auto-deploy — keeping the trigger inside our own GH Actions workflow keeps one deploy path, consistent with the existing test/loc-gate gate. Docker/Dockerfile stays reserved solely for the Hall CI dispatch image (`a2t-mrv-env`) — nothing here defines or builds one.
-- **Database:** separate Railway service `a2t-mrv-db`, sourced directly from the public `timescale/timescaledb-ha:pg15-all` image via Railway's "Docker Image" deploy source (pull and run, no build), with a persistent volume. Not Railway's managed Postgres plugin — that's vanilla Postgres, no PostGIS/TimescaleDB.
+*Path A — Railway (starting point)*
+
+- **Build & Trigger:** GH Actions on push to `main`, authenticated with a `RAILWAY_TOKEN` repo secret, runs `railway up` against the `a2t-mrv-web` service. Railway's own builder (Railpack) builds directly from `livedata/` source — no Dockerfile, no registry, no image we manage. Not Railway's native GitHub App auto-deploy — keeping the trigger inside GH Actions keeps one deploy path, consistent with the existing test/loc-gate gate. Docker/Dockerfile stays reserved solely for the Hall CI dispatch image (`a2t-mrv-env`) — nothing here defines or builds one.
+- **Database:** separate Railway service `a2t-mrv-db`, sourced directly from the public `timescale/timescaledb-ha:pg15-all` image via Railway's "Docker Image" deploy source (pull and run, no build), with a persistent volume. Not Railway's managed Postgres plugin — vanilla, no PostGIS/TimescaleDB.
 - **Networking:** the two services communicate over Railway's private network (`a2t-mrv-db.railway.internal`), never the public internet.
 - **Secrets:** `DATABASE_URL`, `SECRET_KEY_BASE`, and the Basic Auth credential are Railway environment variables set per-service, distinct from the `RAILWAY_TOKEN` GitHub secret, which authorizes only the deploy trigger.
 - **Domain:** placeholder subdomain on mockasort.com via Railway's custom-domain CNAME, pending the real name and DNS host.
 - **Access control:** no application-level auth yet (deferred per Scope, above) — MVP gate is hardcoded HTTP Basic Auth via `Plug.BasicAuth`.
-- **Direction:** this Railpack-built, GH Actions-triggered mechanism is meant to be the same one the real MRV production deploy extends — pointed at a separate Railway environment/service pair — not a disposable dev-only path.
+- **Pros:** fastest to stand up — managed TLS, dashboard, and volumes out of the box; one GH Actions workflow, no VM to operate.
+- **Cons:** zero devenv/Nix involvement — Railpack decides the build environment, not `devenv.nix`; free tier is trial-credit, not indefinite; DB persistence is subject to Railway's own volume guarantees, not ours.
+
+*Path B — Self-hosted NixOS (production-track)*
+
+- **Host:** a NixOS VM on a genuinely free tier (e.g. Oracle Cloud "Always Free" Ampere A1 — real always-free compute, not trial credit).
+- **Build & Deploy:** GH Actions runs `deploy-rs` (or `nixos-rebuild switch --flake .#a2t-mrv --target-host`) against the VM over SSH. The flake composes `devenv.nix`'s package set directly into the NixOS system config — the Elixir release runs as a native systemd unit. No Docker, no registry, anywhere in the path.
+- **Database:** Postgres+PostGIS+TimescaleDB as a NixOS `services.postgresql` module, using the same extension configuration `devenv.nix` already defines for local dev — a real disk on the VM, not a PaaS-managed volume with its own limits.
+- **Networking:** app and DB communicate over the VM's localhost/private interface — no external hop.
+- **Domain:** placeholder subdomain, DNS A record → the VM's static IP; TLS via a Nix-managed ACME/Caddy service (`services.caddy` or equivalent).
+- **Access control:** same hardcoded `Plug.BasicAuth` MVP gate as Path A.
+- **Pros:** fully Nix-native — `devenv.nix` is literally what runs in prod, not a reinterpretation of it by a third-party builder; no Docker anywhere; no PaaS volume/DB constraints; the closest of the two to a genuine production deploy.
+- **Cons:** we own VM ops — OS/security updates, no managed dashboard or TLS out of the box, all wired ourselves; more upfront setup than Path A; "free" means the VM host's always-free allowance, not a PaaS's guaranteed capacity.
 
 ---
 
