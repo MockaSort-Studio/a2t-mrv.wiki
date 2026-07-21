@@ -91,6 +91,41 @@ erDiagram
 
 ---
 
+## Appendix: Dev Deployment (Railway)
+
+Orthogonal to the MVP use cases above — hosting infrastructure, not a saga use case. No OKR/KR maps to this; if it later needs specialist dispatch, it gets its own KR rather than folding into OKR 1–3.
+
+**Platform:** Railway (railway.com), free tier.
+
+**Image build:** `devenv container` (nix2container) builds a runtime image from the same Nix closure as local dev — distinct from `.hall-contract.yaml`'s `a2t-mrv-env`, which stays CI-only and is never deployed. Adding the `containers.<name>` block to `devenv.nix` is implementation work, not yet done.
+
+**Pipeline:**
+
+```mermaid
+flowchart LR
+    A[Push to main] --> B[GitHub Actions]
+    B --> C["devenv container build (nix2container)"]
+    C --> D[Push image to GHCR]
+    D --> E[Trigger Railway redeploy]
+    E --> F["Railway: a2t-mrv-web"]
+    F --> G["Railway: a2t-mrv-db\nTimescaleDB + PostGIS, persistent volume"]
+    F --> H["<placeholder-subdomain>.mockasort.com\nvia Railway custom domain"]
+```
+
+**Services:**
+- `a2t-mrv-web` — Railway "Docker Image" source, deployed from the GHCR tag GitHub Actions just pushed. Railway does not build this from source (no Nixpacks auto-detect) — GH Actions remains the build authority.
+- `a2t-mrv-db` — **not** Railway's managed Postgres plugin (vanilla Postgres, no PostGIS/TimescaleDB). A Timescale+PostGIS-capable image (e.g. `timescale/timescaledb-ha:pg15-all`) deployed as its own Docker Image service, with a Railway volume for persistence.
+
+**Deploy trigger:** on merge to `main` — dev environment always reflects latest merged work.
+
+**Domain:** custom subdomain on mockasort.com via Railway's custom-domain CNAME. Using `<placeholder-subdomain>.mockasort.com` until the real name and DNS host are confirmed — correct before first real deploy.
+
+**Access control:** no application-level auth exists yet (AUTH deferred per Scope, above). MVP gate is hardcoded HTTP Basic Auth via `Plug.BasicAuth` in the Phoenix endpoint, credential from an env var — not a real user/auth system, just a door.
+
+**Watch-item:** Railway's free tier is trial-credit based, not unconditionally-free always-on hosting. Confirm it covers two continuously-running services (app + stateful DB) before treating this as the durable dev environment rather than a stopgap.
+
+---
+
 ## Bug Fixes
 
 _(None yet — saga is active)_
