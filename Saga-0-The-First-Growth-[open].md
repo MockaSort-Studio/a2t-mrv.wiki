@@ -88,12 +88,20 @@ erDiagram
 | [OKR 3 — Admin Visibility #4](https://github.com/MockaSort-Studio/a2t-mrv/issues/4) | [KR 3.1 #11](https://github.com/MockaSort-Studio/a2t-mrv/issues/11) Admin dashboard lists all projects with key metadata | ⬜ Open |
 | | [KR 3.2 #12](https://github.com/MockaSort-Studio/a2t-mrv/issues/12) Admin can browse all measurement records with provenance via UI | ⬜ Open |
 | | [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) Every measurement traceable to its parent project | ⬜ Open |
+| [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ⬜ Open |
+| | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM as a NixOS-native service with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ⬜ Open |
 
 ### Appendices
 
 **Dev Deployment**
 
-Orthogonal to the MVP use cases above — infrastructure, not a saga use case; no OKR/KR maps to it, and if it later needs specialist dispatch it gets its own KR rather than folding into OKR 1–3. Two candidate paths, neither chosen yet — Path A is the faster starting point, Path B is closer to what a real production deploy looks like. Documented in parallel to expand later, not a decision to make now.
+Orthogonal to the MVP use cases above — infrastructure, not a saga use case. As anticipated below, it got its own KRs rather than folding into OKR 1–3: **[OKR 6 #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83)**, filed 2026-08-24.
+
+Neither candidate path below was taken as originally scoped. What actually shipped first was a third, unplanned option — **Render (free tier) + Neon Postgres** (issue #71) — as a genuinely quick-and-dirty target to get *something* live with PR previews, not a production deploy. OKR 6 now formalizes the real production target: Path B's intent (self-hosted NixOS), generalized into actual Terraform/OpenTofu IaC and re-targeted at AWS EC2 instead of a hand-created Oracle Cloud VM. Render+Neon stays as-is for PR previews; OKR 6 covers production only.
+
+RDS was evaluated and ruled out for the DB: standard AWS RDS for PostgreSQL does not support the `timescaledb` extension (restricts `shared_preload_libraries`) — the same constraint that ruled out Render's own Postgres in #71. Postgres/PostGIS/TimescaleDB self-host on the same EC2 instance as the app instead, data on a Terraform-provisioned EBS volume.
+
+Two candidate paths considered at the time, kept below for history:
 
 *Path A — Railway (starting point)*
 
