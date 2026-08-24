@@ -89,7 +89,7 @@ erDiagram
 | | [KR 3.2 #12](https://github.com/MockaSort-Studio/a2t-mrv/issues/12) Admin can browse all measurement records with provenance via UI | ⬜ Open |
 | | [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) Every measurement traceable to its parent project | ⬜ Open |
 | [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ⬜ Open |
-| | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM as a NixOS-native service with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ⬜ Open |
+| | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM via a devenv-built container, with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ⬜ Open |
 
 ### Appendices
 
@@ -100,6 +100,8 @@ Orthogonal to the MVP use cases above — infrastructure, not a saga use case. A
 Neither candidate path below was taken as originally scoped. What actually shipped first was a third, unplanned option — **Render (free tier) + Neon Postgres** (issue #71) — as a genuinely quick-and-dirty target to get *something* live with PR previews, not a production deploy. OKR 6 now formalizes the real production target: Path B's intent (self-hosted NixOS), generalized into actual Terraform/OpenTofu IaC and re-targeted at AWS EC2 instead of a hand-created Oracle Cloud VM. Render+Neon stays as-is for PR previews; OKR 6 covers production only.
 
 RDS was evaluated and ruled out for the DB: standard AWS RDS for PostgreSQL does not support the `timescaledb` extension (restricts `shared_preload_libraries`) — the same constraint that ruled out Render's own Postgres in #71. Postgres/PostGIS/TimescaleDB self-host on the same EC2 instance as the app instead, data on a Terraform-provisioned EBS volume.
+
+**Revision (2026-08-24):** KR 6.2 was originally specced as a full NixOS system (systemd units, `nixos-rebuild --target-host`, per Path B below). Redirected to `devenv container build` instead — devenv already produces standard OCI images directly from `devenv.nix`, runnable via plain Docker with no NixOS AMI/OS requirement on the target VM. Same "prod reflects dev" principle Path B was chosen for, without tying the deploy target to a NixOS-flavored image, which is a real portability constraint every other cloud/bare-metal option doesn't share (any VPS supports Docker; not all publish a NixOS AMI). A first NixOS-system PR was closed before landing in favor of this approach.
 
 Two candidate paths considered at the time, kept below for history:
 
