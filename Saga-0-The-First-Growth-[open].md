@@ -88,8 +88,8 @@ erDiagram
 | [OKR 3 — Admin Visibility #4](https://github.com/MockaSort-Studio/a2t-mrv/issues/4) | [KR 3.1 #11](https://github.com/MockaSort-Studio/a2t-mrv/issues/11) Admin dashboard lists all projects with key metadata | ⬜ Open |
 | | [KR 3.2 #12](https://github.com/MockaSort-Studio/a2t-mrv/issues/12) Admin can browse all measurement records with provenance via UI | ⬜ Open |
 | | [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) Every measurement traceable to its parent project | ⬜ Open |
-| [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ⬜ Open |
-| | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM via a devenv-built container, with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ⬜ Open |
+| [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ✅ Done |
+| | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM via a devenv-built container, with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ✅ Done |
 
 ### Appendices
 
@@ -126,6 +126,14 @@ Two candidate paths considered at the time, kept below for history:
 - **Access control:** same hardcoded `Plug.BasicAuth` MVP gate as Path A.
 - **Pros:** fully Nix-native — `devenv.nix` is literally what runs in prod, not a reinterpretation of it by a third-party builder; no Docker anywhere; no PaaS volume/DB constraints; the closest of the two to a genuine production deploy.
 - **Cons:** we own VM ops — OS/security updates, no managed dashboard or TLS out of the box, all wired ourselves; more upfront setup than Path A; "free" means the VM host's always-free allowance, not a PaaS's guaranteed capacity.
+
+**Current Deployment**
+
+Two live paths, both documented in the repository:
+
+**Production** — Terraform-provisioned AWS EC2 instance running Docker Compose. Every push to `main` that touches `livedata/`, `devenv.nix`, or `deploy/` triggers `deploy-livedata.yml`, which builds the OCI image via `devenv container build`, pushes to GHCR, and SSH-deploys to the VM. Postgres, PostGIS, and TimescaleDB self-host on an EBS-backed volume alongside the app. See [`deploy/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/deploy/README.md) for the runbook and [`terraform/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/terraform/README.md) for the infrastructure module.
+
+**PR preview** — Each pull request gets a short-lived Render deployment against its own Neon database branch, managed by `preview.yml`. Render + Neon is a convenience path for review only; it is not production. See [`docs/contributing/deployment.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/contributing/deployment.md) for full details.
 
 ---
 
