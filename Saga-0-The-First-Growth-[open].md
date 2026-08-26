@@ -80,9 +80,9 @@ erDiagram
 | OKR | KR | Status |
 |---|---|---|
 | [OKR 1 — Data Foundation #2](https://github.com/MockaSort-Studio/a2t-mrv/issues/2) | [KR 1.1 #5](https://github.com/MockaSort-Studio/a2t-mrv/issues/5) Project entity fully modeled at schema level | ✅ Done |
-| | [KR 1.2 #6](https://github.com/MockaSort-Studio/a2t-mrv/issues/6) Measurement entity fully modeled with provenance enforcement | 🔄 In Progress |
+| | [KR 1.2 #6](https://github.com/MockaSort-Studio/a2t-mrv/issues/6) Measurement entity fully modeled with provenance enforcement | ✅ Done |
 | | [KR 1.3 #7](https://github.com/MockaSort-Studio/a2t-mrv/issues/7) Raw measurements are append-only at database level | ✅ Done |
-| [OKR 2 — Developer Data Input #3](https://github.com/MockaSort-Studio/a2t-mrv/issues/3) | [KR 2.1 #8](https://github.com/MockaSort-Studio/a2t-mrv/issues/8) Developer completes project registration without staff intervention | 🔄 Review |
+| [OKR 2 — Developer Data Input #3](https://github.com/MockaSort-Studio/a2t-mrv/issues/3) | [KR 2.1 #8](https://github.com/MockaSort-Studio/a2t-mrv/issues/8) Developer completes project registration without staff intervention | ✅ Done |
 | | [KR 2.2 #9](https://github.com/MockaSort-Studio/a2t-mrv/issues/9) Both ingestion modes operational with full provenance capture | ⬜ Open |
 | | [KR 2.3 #10](https://github.com/MockaSort-Studio/a2t-mrv/issues/10) Developer submissions visible in admin view within seconds | ⬜ Open |
 | [OKR 3 — Admin Visibility #4](https://github.com/MockaSort-Studio/a2t-mrv/issues/4) | [KR 3.1 #11](https://github.com/MockaSort-Studio/a2t-mrv/issues/11) Admin dashboard lists all projects with key metadata | ⬜ Open |
@@ -139,4 +139,5 @@ Two live paths, both documented in the repository:
 
 ## Bug Fixes
 
-_(None yet — saga is active)_
+- `devenv container build livedata` failed on Nix `MIX_ENV` attribute collision in `mixRelease` — [#108](https://github.com/MockaSort-Studio/a2t-mrv/issues/108)
+- `test-livedata.yml` ran the full suite unconditionally on `merge_group` events instead of respecting the path-skip gate — [#119](https://github.com/MockaSort-Studio/a2t-mrv/issues/119)
