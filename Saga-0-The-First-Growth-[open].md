@@ -141,3 +141,7 @@ Two live paths, both documented in the repository:
 
 - `devenv container build livedata` failed on Nix `MIX_ENV` attribute collision in `mixRelease` — [#108](https://github.com/MockaSort-Studio/a2t-mrv/issues/108)
 - `test-livedata.yml` ran the full suite unconditionally on `merge_group` events instead of respecting the path-skip gate — [#119](https://github.com/MockaSort-Studio/a2t-mrv/issues/119)
+
+### Appendix
+
+**#65 — Bulk CSV upload (BulkImport + CsvParser):** CSV column contract is `measured_at, method, latitude, longitude, crs, values_json`. `crs` defaults to EPSG:4326 if blank. `values_json` must be a JSON object; if it contains commas it must be quoted using RFC 4180 doubling (`"{""key"":""value""}"`) — backslash escaping (`"\""`) is also accepted. All-or-nothing insert via `Ecto.Multi`; batch-internal duplicate check runs before the transaction. Against-existing dedup is caught via `Ecto.ConstraintError` rescue inside `Multi.run/3`. Broadcasts each inserted row on `"measurements:new"` via `Phoenix.PubSub` — the subscriber side is #66.
