@@ -90,6 +90,8 @@ erDiagram
 | | [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) Every measurement traceable to its parent project | ⬜ Open |
 | [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ✅ Done |
 | | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM via a devenv-built container, with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ✅ Done |
+| [OKR 7 — Browser-level e2e coverage #125](https://github.com/MockaSort-Studio/a2t-mrv/issues/125) | [KR 7.1 #126](https://github.com/MockaSort-Studio/a2t-mrv/issues/126) A browser test harness drives the app from a clean devenv shell | ⬜ Open |
+| | [KR 7.2 #127](https://github.com/MockaSort-Studio/a2t-mrv/issues/127) The browser-only behaviours of the ingestion flow are pinned by specs | ⬜ Open |
 
 ### Appendices
 
@@ -126,6 +128,14 @@ Two candidate paths considered at the time, kept below for history:
 - **Access control:** same hardcoded `Plug.BasicAuth` MVP gate as Path A.
 - **Pros:** fully Nix-native — `devenv.nix` is literally what runs in prod, not a reinterpretation of it by a third-party builder; no Docker anywhere; no PaaS volume/DB constraints; the closest of the two to a genuine production deploy.
 - **Cons:** we own VM ops — OS/security updates, no managed dashboard or TLS out of the box, all wired ourselves; more upfront setup than Path A; "free" means the VM host's always-free allowance, not a PaaS's guaranteed capacity.
+
+**Browser-level test coverage**
+
+Orthogonal to the MVP use cases — test infrastructure, not a use case — so it got its own KRs rather than folding into OKR 1–3, on the same reasoning as OKR 6: **[OKR 7 #125](https://github.com/MockaSort-Studio/a2t-mrv/issues/125)**, filed 2026-09-09.
+
+The repo has no browser harness. What the suite tags `:integration` is `Phoenix.LiveViewTest` — server-side only, no browser, no JavaScript, no LiveView client. Reviewing #65 showed the gap is not academic, because the two levels *disagreed about the same defect*: an oversized upload crashed the LiveView under `Phoenix.LiveViewTest` (`consume_uploaded_entries/3` raising on a non-`done?` entry) but presented in Chrome as an inert button with no message, because LiveView's JS blocks submit while an entry carries an error. Only the browser shows what a user experiences; only LiveViewTest proved the server-side crash is reachable by a client without that guard. A second defect — the activity `<select>` being patched back to its default when a file was chosen after an activity — is a client-side DOM-patch behaviour no server-rendered assertion surfaces unprompted. Both shipped green against a 236-test suite.
+
+Deliberately local-only at intake: **no CI job and no gating**. chromedriver still lands in `docker/` because [general.md](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/contributing/general.md) requires the docker folder to mirror the devenv environment — that rule is about parity, not about CI running the suite. Wallaby over Playwright: Elixir-native, one `mix test` runner, and it hooks the Ecto sandbox the repo already configures.
 
 **Current Deployment**
 
