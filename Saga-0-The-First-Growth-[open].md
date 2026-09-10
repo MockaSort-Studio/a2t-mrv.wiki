@@ -95,39 +95,55 @@ erDiagram
 
 ### Appendices
 
-**Dev Deployment**
+**Deployment**
 
-Orthogonal to the MVP use cases above — infrastructure, not a saga use case. As anticipated below, it got its own KRs rather than folding into OKR 1–3: **[OKR 6 #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83)**, filed 2026-08-24.
+Orthogonal to the MVP use cases above — infrastructure, not a saga use case. Got its own KRs: **[OKR 6 #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83)**, filed 2026-08-24.
 
-Neither candidate path below was taken as originally scoped. What actually shipped first was a third, unplanned option — **Render (free tier) + Neon Postgres** (issue #71) — as a genuinely quick-and-dirty target to get *something* live with PR previews, not a production deploy. OKR 6 now formalizes the real production target: Path B's intent (self-hosted NixOS), generalized into actual Terraform/OpenTofu IaC and re-targeted at AWS EC2 instead of a hand-created Oracle Cloud VM. Render+Neon stays as-is for PR previews; OKR 6 covers production only.
+Two candidate deployment paths were considered at intake:
 
-RDS was evaluated and ruled out for the DB: standard AWS RDS for PostgreSQL does not support the `timescaledb` extension (restricts `shared_preload_libraries`) — the same constraint that ruled out Render's own Postgres in #71. Postgres/PostGIS/TimescaleDB self-host on the same EC2 instance as the app instead, data on a Terraform-provisioned EBS volume.
+*Railway (starting point):* GH Actions triggers `railway up` against the `a2t-mrv-web` service; Railway's Railpack builder runs directly from `livedata/` source. DB as a separate Railway service sourcing `timescale/timescaledb-ha:pg15-all`. Fastest to stand up — managed TLS, dashboard, volumes out of the box — but Railpack owns the build environment rather than `devenv.nix`, and free tier is trial credit, not indefinite.
 
-**Revision (2026-08-24):** KR 6.2 was originally specced as a full NixOS system (systemd units, `nixos-rebuild --target-host`, per Path B below). Redirected to `devenv container build` instead — devenv already produces standard OCI images directly from `devenv.nix`, runnable via plain Docker with no NixOS AMI/OS requirement on the target VM. Same "prod reflects dev" principle Path B was chosen for, without tying the deploy target to a NixOS-flavored image, which is a real portability constraint every other cloud/bare-metal option doesn't share (any VPS supports Docker; not all publish a NixOS AMI). A first NixOS-system PR was closed before landing in favor of this approach.
+*Self-hosted NixOS (production-track):* A NixOS VM (e.g. Oracle Cloud Always Free Ampere A1) with `deploy-rs` deploying a flake that composes `devenv.nix` directly into the system config. Elixir release as a native systemd unit, Postgres+PostGIS+TimescaleDB as a `services.postgresql` module — the same configuration `devenv.nix` defines for local dev. Fully Nix-native, no Docker anywhere; the closest to genuine production at the cost of full VM ops responsibility.
 
-Two candidate paths considered at the time, kept below for history:
+Neither path was taken as originally scoped. What actually shipped first was a third option — **Render (free tier) + Neon Postgres** (issue #71) — as a quick-and-dirty target to get something live with PR previews. OKR 6 then formalized the real production target: the NixOS intent generalized into Terraform IaC and re-targeted at AWS EC2. Render+Neon remains for PR previews; OKR 6 covers production only.
 
-*Path A — Railway (starting point)*
+Within OKR 6, KR 6.2 was redirected from full NixOS (systemd units, `nixos-rebuild --target-host`) to `devenv container build` — devenv produces standard OCI images directly from `devenv.nix`, runnable via plain Docker with no NixOS AMI requirement. Same "prod reflects dev" principle, without tying the target to a NixOS-flavored image that most VPS providers don't publish. A first NixOS-system PR was closed before landing in favor of this approach.
 
-- **Build & Trigger:** GH Actions on push to `main`, authenticated with a `RAILWAY_TOKEN` repo secret, runs `railway up` against the `a2t-mrv-web` service. Railway's own builder (Railpack) builds directly from `livedata/` source — no Dockerfile, no registry, no image we manage. Not Railway's native GitHub App auto-deploy — keeping the trigger inside GH Actions keeps one deploy path, consistent with the existing test/loc-gate gate. Docker/Dockerfile stays reserved solely for the Hall CI dispatch image (`a2t-mrv-env`) — nothing here defines or builds one.
-- **Database:** separate Railway service `a2t-mrv-db`, sourced directly from the public `timescale/timescaledb-ha:pg15-all` image via Railway's "Docker Image" deploy source (pull and run, no build), with a persistent volume. Not Railway's managed Postgres plugin — vanilla, no PostGIS/TimescaleDB.
-- **Networking:** the two services communicate over Railway's private network (`a2t-mrv-db.railway.internal`), never the public internet.
-- **Secrets:** `DATABASE_URL`, `SECRET_KEY_BASE`, and the Basic Auth credential are Railway environment variables set per-service, distinct from the `RAILWAY_TOKEN` GitHub secret, which authorizes only the deploy trigger.
-- **Domain:** placeholder subdomain on mockasort.com via Railway's custom-domain CNAME, pending the real name and DNS host.
-- **Access control:** no application-level auth yet (deferred per Scope, above) — MVP gate is hardcoded HTTP Basic Auth via `Plug.BasicAuth`.
-- **Pros:** fastest to stand up — managed TLS, dashboard, and volumes out of the box; one GH Actions workflow, no VM to operate.
-- **Cons:** zero devenv/Nix involvement — Railpack decides the build environment, not `devenv.nix`; free tier is trial-credit, not indefinite; DB persistence is subject to Railway's own volume guarantees, not ours.
+RDS was ruled out during OKR 6 scoping: standard AWS RDS does not support the `timescaledb` extension (restricts `shared_preload_libraries`). Postgres/PostGIS/TimescaleDB self-hosted on EC2, data on a Terraform-provisioned EBS volume — until #138 dropped TimescaleDB entirely (see Appendix entry below), which lifted the managed-DB constraint.
 
-*Path B — Self-hosted NixOS (production-track)*
+**What's live:**
 
-- **Host:** a NixOS VM on a genuinely free tier (e.g. Oracle Cloud "Always Free" Ampere A1 — real always-free compute, not trial credit).
-- **Build & Deploy:** GH Actions runs `deploy-rs` (or `nixos-rebuild switch --flake .#a2t-mrv --target-host`) against the VM over SSH. The flake composes `devenv.nix`'s package set directly into the NixOS system config — the Elixir release runs as a native systemd unit. No Docker, no registry, anywhere in the path.
-- **Database:** Postgres+PostGIS+TimescaleDB as a NixOS `services.postgresql` module, using the same extension configuration `devenv.nix` already defines for local dev — a real disk on the VM, not a PaaS-managed volume with its own limits.
-- **Networking:** app and DB communicate over the VM's localhost/private interface — no external hop.
-- **Domain:** placeholder subdomain, DNS A record → the VM's static IP; TLS via a Nix-managed ACME/Caddy service (`services.caddy` or equivalent).
-- **Access control:** same hardcoded `Plug.BasicAuth` MVP gate as Path A.
-- **Pros:** fully Nix-native — `devenv.nix` is literally what runs in prod, not a reinterpretation of it by a third-party builder; no Docker anywhere; no PaaS volume/DB constraints; the closest of the two to a genuine production deploy.
-- **Cons:** we own VM ops — OS/security updates, no managed dashboard or TLS out of the box, all wired ourselves; more upfront setup than Path A; "free" means the VM host's always-free allowance, not a PaaS's guaranteed capacity.
+**Production** — Terraform-provisioned AWS EC2 instance running Docker Compose. Every push to `main` touching `livedata/`, `devenv.nix`, or `deploy/` triggers `deploy-livedata.yml`, which builds the OCI image via `devenv container build`, pushes to GHCR, and SSH-deploys to the VM. Postgres and PostGIS self-host on an EBS-backed volume alongside the app. See [`deploy/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/deploy/README.md) and [`terraform/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/terraform/README.md).
+
+**PR preview** — Each PR gets a short-lived Render deployment against its own Neon database branch, managed by `preview.yml`. Not production. See [`docs/contributing/deployment.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/contributing/deployment.md).
+
+**Cost analysis and enterprise target (#139):**
+
+TimescaleDB dropped in #138 makes AWS RDS and Aurora Postgres+PostGIS viable. #139 compared two paths against the current EC2 baseline; all on-demand, eu-west-1:
+
+| Path | Monthly est. | vs. current | Notes |
+|---|---|---|---|
+| **Path B — Hetzner CX22** | **~$5** | **−75%** | 4× cheaper; 4 GB RAM vs. 2 GB; identical ops posture |
+| Current — AWS EC2 t3.small | ~$20 | baseline | Self-hosted Postgres/PostGIS on EBS |
+| Full AWS lock-in (enterprise) | ~$47–137 | +135–585% | Aurora Serverless v2 + Cognito + S3 tiering + CloudWatch |
+
+No AWS managed service (CloudWatch, ALB, Backup, Route 53) beats its self-managed equivalent at the current workload size.
+
+**Current recommendation:** Path B (Hetzner CX22, ~$5/month) — migrate when the first enterprise milestone is reached: data volume > 100 GB causing ops burden, second Elixir service deployed, RBAC required, compliance audit demanded, or uptime SLA documented.
+
+**Enterprise target architecture** (projected cost at first enterprise milestone):
+
+| Component | Monthly est. |
+|---|---|
+| 2× EC2 t4g.small (app + methodology engine) | ~$17–27 |
+| Aurora PostgreSQL Serverless v2 (PostGIS, 0.5 ACU min, built-in HA) | ~$22–60 |
+| AWS Cognito (< 50K MAU free; SAML for cert bodies) | $0–20 |
+| S3 Standard-IA + Glacier lifecycle (warm/cold tier, CRCF retention compliance) | ~$1–10 |
+| CloudWatch + CloudTrail (management events free) | ~$5–15 |
+| AWS Secrets Manager | ~$2–5 |
+| **Total** | **~$47–137** |
+
+Aurora's built-in HA removes the last single point of failure without Multi-AZ gymnastics. Cognito covers RBAC and certification-body SAML federation. S3 lifecycle automates CRCF-compliant hot/warm/cold tiering without custom code. Migration path: Postgres → Aurora is a one-time data export + import — no schema changes. Full analysis: [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
 
 **Browser-level test coverage**
 
@@ -160,4 +176,4 @@ Two live paths, both documented in the repository:
 
 **#132 — Browser specs for the upload flow (KR 7.2):** Four `:e2e` Wallaby specs in `test/livedata_web/e2e/measurement_upload_e2e_test.exs` pin the client-side behaviours identified in review of #65: (1) `selected_activity_id` is preserved through `validate` re-renders triggered by `live_file_input` selection, so the activity picker is not cleared before submit; (2) per-entry upload errors `:too_large` and `:not_accepted` render their human-readable messages next to the file input; (3) clicking "Import file" immediately after attaching a file does not crash the LiveView — the browser's JS may shield the submit while the entry is still uploading, or the server handles it gracefully; (4) spine — visit activity show → follow "Upload file" link → import a valid CSV → assert `#upload-result` → navigate back → assert a stream row in `#measurements-table`. All four are tagged `:e2e` and excluded from `mix test` by default; they require chromedriver (provided by #128).
 
-**#138 + #139 — TimescaleDB dropped; deployment path cost analysis (OKR 6):** #138 established that TimescaleDB is non-load-bearing: one `create_hypertable` call, zero analytics features used, five active workarounds imposed by chunk partitioning. Decision: drop TimescaleDB, move `raw_measurements` to plain Postgres with a B-tree index on `measured_at`. Self-referential FK and cross-table FK from `derived_measurement_sources` can now be restored. This lifts the self-hosted-DB constraint and makes AWS RDS/Aurora Postgres+PostGIS viable. #139 cost-compared three deployment paths against the current EC2 baseline (all estimates on-demand eu-west-1): **Path B (Hetzner CX22) ~$5/month** — 4× cheaper, identical ops posture, 4 GB RAM vs. 2 GB on t3.small; **Path A (AWS t4g.small, self-hosted DB) ~$17/month** — 15% cheaper than current, Graviton the only lever that moves cost on AWS at this scale; **Current (EC2 t3.small) ~$20/month**; **Path C (EC2 + RDS managed DB) ~$26–34/month** — managed-DB premium buys automated backups and patching but no cost win vs. self-managed at current scale; Multi-AZ doubles the DB cost again. No AWS managed service (CloudWatch, AWS Backup, ALB, Route 53) beats its self-managed equivalent on cost at this workload size. Recommendation: Path B. Full analysis in [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
+**#138 + #139 — TimescaleDB dropped; deployment path cost analysis (OKR 6):** #138 established that TimescaleDB is non-load-bearing: one `create_hypertable` call, zero analytics features used, five active workarounds imposed by chunk partitioning. Decision: drop TimescaleDB, move `raw_measurements` to plain Postgres with a B-tree index on `measured_at`. Self-referential FK and cross-table FK from `derived_measurement_sources` can now be restored. This lifts the self-hosted-DB constraint and makes AWS RDS/Aurora Postgres+PostGIS viable. #139 cost-compared two paths against the current EC2 baseline (all estimates on-demand, eu-west-1): **Path B (Hetzner CX22) ~$5/month** — 4× cheaper, identical ops posture, 4 GB RAM vs. 2 GB on t3.small, current recommendation; **full AWS lock-in (enterprise target) ~$47–137/month** — Aurora Serverless v2 (built-in HA, auto-scaling storage), Cognito (free under 50K MAU, SAML for cert bodies), S3 tiering (CRCF retention compliance), CloudWatch — justified at the first enterprise milestone (uptime SLA, second service, RBAC, compliance audit). No AWS managed service beats its self-managed equivalent at the current workload size. Full analysis in [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
