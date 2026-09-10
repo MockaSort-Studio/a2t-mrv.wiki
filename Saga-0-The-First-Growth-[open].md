@@ -153,14 +153,6 @@ The repo has no browser harness. What the suite tags `:integration` is `Phoenix.
 
 Deliberately local-only at intake: **no CI job and no gating**. chromedriver still lands in `docker/` because [general.md](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/contributing/general.md) requires the docker folder to mirror the devenv environment — that rule is about parity, not about CI running the suite. Wallaby over Playwright: Elixir-native, one `mix test` runner, and it hooks the Ecto sandbox the repo already configures.
 
-**Current Deployment**
-
-Two live paths, both documented in the repository:
-
-**Production** — Terraform-provisioned AWS EC2 instance running Docker Compose. Every push to `main` that touches `livedata/`, `devenv.nix`, or `deploy/` triggers `deploy-livedata.yml`, which builds the OCI image via `devenv container build`, pushes to GHCR, and SSH-deploys to the VM. Postgres, PostGIS, and TimescaleDB self-host on an EBS-backed volume alongside the app. See [`deploy/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/deploy/README.md) for the runbook and [`terraform/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/terraform/README.md) for the infrastructure module.
-
-**PR preview** — Each pull request gets a short-lived Render deployment against its own Neon database branch, managed by `preview.yml`. Render + Neon is a convenience path for review only; it is not production. See [`docs/contributing/deployment.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/contributing/deployment.md) for full details.
-
 ---
 
 ## Bug Fixes
@@ -176,4 +168,13 @@ Two live paths, both documented in the repository:
 
 **#132 — Browser specs for the upload flow (KR 7.2):** Four `:e2e` Wallaby specs in `test/livedata_web/e2e/measurement_upload_e2e_test.exs` pin the client-side behaviours identified in review of #65: (1) `selected_activity_id` is preserved through `validate` re-renders triggered by `live_file_input` selection, so the activity picker is not cleared before submit; (2) per-entry upload errors `:too_large` and `:not_accepted` render their human-readable messages next to the file input; (3) clicking "Import file" immediately after attaching a file does not crash the LiveView — the browser's JS may shield the submit while the entry is still uploading, or the server handles it gracefully; (4) spine — visit activity show → follow "Upload file" link → import a valid CSV → assert `#upload-result` → navigate back → assert a stream row in `#measurements-table`. All four are tagged `:e2e` and excluded from `mix test` by default; they require chromedriver (provided by #128).
 
-**#138 + #139 — TimescaleDB dropped; deployment path cost analysis (OKR 6):** #138 established that TimescaleDB is non-load-bearing: one `create_hypertable` call, zero analytics features used, five active workarounds imposed by chunk partitioning. Decision: drop TimescaleDB, move `raw_measurements` to plain Postgres with a B-tree index on `measured_at`. Self-referential FK and cross-table FK from `derived_measurement_sources` can now be restored. This lifts the self-hosted-DB constraint and makes AWS RDS/Aurora Postgres+PostGIS viable. #139 cost-compared two paths against the current EC2 baseline (all estimates on-demand, eu-west-1): **Path B (Hetzner CX22) ~$5/month** — 4× cheaper, identical ops posture, 4 GB RAM vs. 2 GB on t3.small, current recommendation; **full AWS lock-in (enterprise target) ~$47–137/month** — Aurora Serverless v2 (built-in HA, auto-scaling storage), Cognito (free under 50K MAU, SAML for cert bodies), S3 tiering (CRCF retention compliance), CloudWatch — justified at the first enterprise milestone (uptime SLA, second service, RBAC, compliance audit). No AWS managed service beats its self-managed equivalent at the current workload size. Full analysis in [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
+**#138 + #139 — TimescaleDB dropped; deployment path cost analysis (OKR 6):** #138 established that TimescaleDB is non-load-bearing: one `create_hypertable` call, zero analytics features used, five active workarounds imposed by chunk partitioning. Decision: drop TimescaleDB, move `raw_measurements` to plain Postgres with a B-tree index on `measured_at`. Self-referential FK and cross-table FK from `derived_measurement_sources` can now be restored. This lifts the self-hosted-DB constraint and makes AWS RDS/Aurora Postgres+PostGIS viable. This is a completed project-wide change, not a path-specific assumption.
+
+#139 cost-compared two paths at two scales (all estimates on-demand, eu-west-1):
+
+| | MVP — single app, no SLA | Enterprise — multi-service, RBAC, SLA |
+|---|---|---|
+| **Path B — Hetzner** | ~$5/month (CX22) | ~$20–25/month (CX32 + Authentik + Object Storage) |
+| **Full AWS lock-in** | ~$45/month (EC2 + RDS) | ~$57–137/month (EC2 + Aurora Serverless v2 + full managed stack) |
+
+RDS (db.t4g.small, ~$28/month) is the right AWS DB choice at MVP — Aurora's HA premium is not justified before a first uptime SLA. Upgrade to Aurora Serverless v2 at the first enterprise milestone. Path B wins on cost at both scales; the AWS path earns its premium when managed HA, compliance tooling, and Aurora auto-scaling offset Hetzner's manual ops burden. No AWS managed service beats its self-managed equivalent at current workload size. Full analysis in [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
