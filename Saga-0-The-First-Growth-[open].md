@@ -91,7 +91,10 @@ erDiagram
 | [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ✅ Done |
 | | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM via a devenv-built container, with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ✅ Done |
 | [OKR 7 — Browser-level e2e coverage #125](https://github.com/MockaSort-Studio/a2t-mrv/issues/125) | [KR 7.1 #126](https://github.com/MockaSort-Studio/a2t-mrv/issues/126) A browser test harness drives the app from a clean devenv shell | ✅ Done |
-| | [KR 7.2 #127](https://github.com/MockaSort-Studio/a2t-mrv/issues/127) The browser-only behaviours of the ingestion flow are pinned by specs | ⬜ Open |
+| | [KR 7.2 #127](https://github.com/MockaSort-Studio/a2t-mrv/issues/127) The browser-only behaviours of the ingestion flow are pinned by specs | ✅ Done |
+| [OKR 8 — AWS-native production deployment #146](https://github.com/MockaSort-Studio/a2t-mrv/issues/146) | [KR 8.1 #147](https://github.com/MockaSort-Studio/a2t-mrv/issues/147) Terraform provisions the full AWS-native resource layer | ⬜ Open |
+| | [KR 8.2 #148](https://github.com/MockaSort-Studio/a2t-mrv/issues/148) CloudFormation-provisioned CodeDeploy pipeline replaces the SSH deploy step | ⬜ Open |
+| | [KR 8.3 #149](https://github.com/MockaSort-Studio/a2t-mrv/issues/149) App runs against RDS and authenticates through Cognito | ⬜ Open |
 
 ### Appendices
 
