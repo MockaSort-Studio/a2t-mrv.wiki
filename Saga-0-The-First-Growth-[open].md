@@ -175,6 +175,6 @@ Deliberately local-only at intake: **no CI job and no gating**. chromedriver sti
 | | MVP — single app, no SLA | Enterprise — multi-service, RBAC, SLA |
 |---|---|---|
 | **Path B — Hetzner** | ~$5/month (CX22) | ~$20–25/month (CX32 + Authentik + Object Storage) |
-| **Full AWS lock-in** | ~$45/month (EC2 + RDS) | ~$57–137/month (EC2 + Aurora Serverless v2 + full managed stack) |
+| **Full AWS lock-in** | ~$45/month (EC2 + RDS) | ~$47–137/month (EC2 + Aurora Serverless v2 + full managed stack) |
 
 RDS (db.t4g.small, ~$28/month) is the right AWS DB choice at MVP — Aurora's HA premium is not justified before a first uptime SLA. Upgrade to Aurora Serverless v2 at the first enterprise milestone. Path B wins on cost at both scales; the AWS path earns its premium when managed HA, compliance tooling, and Aurora auto-scaling offset Hetzner's manual ops burden. No AWS managed service beats its self-managed equivalent at current workload size. Full analysis in [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
