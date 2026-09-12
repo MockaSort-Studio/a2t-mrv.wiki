@@ -117,33 +117,38 @@ RDS was ruled out during OKR 6 scoping: standard AWS RDS does not support the `t
 
 **PR preview** — Each PR gets a short-lived Render deployment against its own Neon database branch, managed by `preview.yml`. Not production. See [`docs/contributing/deployment.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/contributing/deployment.md).
 
-**Cost analysis and enterprise target (#139):**
+**AWS-native deployment decision (#139):**
 
-TimescaleDB dropped in #138 makes AWS RDS and Aurora Postgres+PostGIS viable. #139 compared two paths against the current EC2 baseline; all on-demand, eu-west-1:
+TimescaleDB dropped in #138 makes AWS RDS and Aurora Postgres+PostGIS viable. #139 compared self-hosted (Hetzner) against AWS-native paths on cost, at two scales, all on-demand eu-west-1:
 
-| Path | Monthly est. | vs. current | Notes |
-|---|---|---|---|
-| **Path B — Hetzner CX22** | **~$5** | **−75%** | 4× cheaper; 4 GB RAM vs. 2 GB; identical ops posture |
-| Current — AWS EC2 t3.small | ~$20 | baseline | Self-hosted Postgres/PostGIS on EBS |
-| Full AWS lock-in (enterprise) | ~$47–137 | +135–585% | Aurora Serverless v2 + Cognito + S3 tiering + CloudWatch |
+| Path | MVP — single app, no SLA | Enterprise — multi-service, RBAC, SLA |
+|---|---|---|
+| Current — AWS EC2 t3.small | ~$20/month | — |
+| Path B — Hetzner | ~$5/month (CX22) | ~$20–25/month (CX32 + Authentik + Object Storage) |
+| **AWS-native (RDS, no Aurora)** | **~$45/month (EC2 + RDS)** | ~$47–137/month (EC2 + Aurora Serverless v2 at scale + full managed stack) |
 
-No AWS managed service (CloudWatch, ALB, Backup, Route 53) beats its self-managed equivalent at the current workload size.
+Hetzner wins on raw cost at both scales — that comparison stands as reference data. It is not the basis for the deployment decision. The platform runs on AWS-native infrastructure for three reasons, independent of cost:
 
-**Current recommendation:** Path B (Hetzner CX22, ~$5/month) — migrate when the first enterprise milestone is reached: data volume > 100 GB causing ops burden, second Elixir service deployed, RBAC required, compliance audit demanded, or uptime SLA documented.
+- **Security posture.** IAM-scoped access, Secrets Manager/Parameter Store for credentials instead of env files on a VM, AWS Shield Standard for DDoS coverage, managed encryption-at-rest by default on RDS/EBS.
+- **Infra maintenance effort.** RDS handles OS/DB patching, automated backups, and point-in-time recovery — removing DIY cron+rsync backup scripting and manual `apt` patching from the operational surface entirely, not just reducing it.
+- **Scalability.** RDS storage autoscaling and instance-class upgrades happen without a re-platform. BEAM's concurrency model pairs naturally with AWS's elasticity primitives (ASG, target tracking) if the app needs to scale horizontally.
 
-**Enterprise target architecture** (projected cost at first enterprise milestone):
+**Database: RDS now, not Aurora.** Aurora Serverless v2's HA/auto-scaling premium is real but unjustified before RDS is actually under load — provisioning it today pays for headroom nothing is using. Start on RDS PostgreSQL/PostGIS (single-AZ, `db.t4g.small`, ~$28/month). Migrate to Aurora Serverless v2 as a deliberate next step, triggered by measured RDS saturation — sustained high CPU/connections, storage autoscaling firing repeatedly, or a documented uptime SLA requiring Multi-AZ-equivalent HA — not by a calendar date or a qualitative checklist. Postgres → Aurora is a one-time data export + import with no schema changes when that trigger is hit.
+
+**Compute: EC2, not Fargate/EKS.** LiveView holds view state in a long-lived server-side process per connected client — the entire mechanism depends on that process surviving. ECS Fargate reschedules/evicts tasks as routine behavior, not an edge case; every LiveView session on a rescheduled task drops, and Elixir/BEAM's 10–30s cold start (VM boot + OTP supervision tree + Phoenix endpoint startup) compounds it. EKS has the same ephemeral-pod problem — worse without anti-affinity/PodDisruptionBudget tuning — plus a ~$73/month control plane before a single worker node runs, wildly disproportionate to a one-or-two-service Elixir app. EC2 gives BEAM/OTP the stable, long-lived compute it's designed around; horizontal scaling, if needed later, comes from an ASG plus `libcluster`'s AWS clustering strategy, which preserves process persistence instead of fighting it.
+
+**AWS-native target architecture (current scope):**
 
 | Component | Monthly est. |
 |---|---|
-| 2× EC2 t4g.small (app + methodology engine) | ~$17–27 |
-| Aurora PostgreSQL Serverless v2 (PostGIS, 0.5 ACU min, built-in HA) | ~$22–60 |
+| EC2 t4g.small (livedata) | ~$13–17 |
+| RDS PostgreSQL `db.t4g.small` (PostGIS, Single-AZ) | ~$28–34 |
 | AWS Cognito (< 50K MAU free; SAML for cert bodies) | $0–20 |
 | S3 Standard-IA + Glacier lifecycle (warm/cold tier, CRCF retention compliance) | ~$1–10 |
-| CloudWatch + CloudTrail (management events free) | ~$5–15 |
 | AWS Secrets Manager | ~$2–5 |
-| **Total** | **~$47–137** |
+| **Total** | **~$44–86** |
 
-Aurora's built-in HA removes the last single point of failure without Multi-AZ gymnastics. Cognito covers RBAC and certification-body SAML federation. S3 lifecycle automates CRCF-compliant hot/warm/cold tiering without custom code. Migration path: Postgres → Aurora is a one-time data export + import — no schema changes. Full analysis: [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
+A second EC2 instance for the methodology engine (OKR 5) gets added when that service ships — it isn't part of today's deployment scope. CloudWatch/CloudTrail get added when log/metrics volume actually justifies the cost over the current logrotate-based approach — a usage trigger, not a cost-convenience exclusion. Cognito covers RBAC and certification-body SAML federation. S3 lifecycle automates CRCF-compliant hot/warm/cold tiering without custom code.
 
 **Browser-level test coverage**
 
@@ -167,16 +172,5 @@ Deliberately local-only at intake: **no CI job and no gating**. chromedriver sti
 **#129 — Wallaby harness (KR 7.1):** `wallaby ~> 0.30` added as test-only dep with `runtime: false`; `httpoison ~> 2.0` override keeps hackney at 1.x — hackney 4.x uses `ct_expand` (removed in OTP 27). `Phoenix.Ecto.SQL.Sandbox` plug gated on `config :livedata, :sql_sandbox, true` (set only in `test.exs`). Chrome binary taken from `CHROME_BINARY` env var (`devenv.nix` exports it pointing at the pinned 153.0.8010.36 build); `base_url: "http://localhost:4002"` required — Wallaby does not derive it from `otp_app`. `runtime.exs` PORT override guarded with `config_env() != :test` so `server: true` binds 4002 and does not collide with a running `mix phx.server`. `test_helper.exs` gates `ensure_all_started(:wallaby)` on chromedriver responding successfully (not just existing on PATH). Smoke spec in `test/livedata_web/e2e/smoke_test.exs` inserts a project and asserts `#project-card-<id>` on the dashboard.
 
 **#132 — Browser specs for the upload flow (KR 7.2):** Five `:e2e` Wallaby features in `test/livedata_web/e2e/measurement_upload_e2e_test.exs` pin the client-side behaviours identified in review of #65. Spec 2 from the issue is split into 2a and 2b for isolation: (1) `selected_activity_id` is preserved through `validate` re-renders — `find(css("#activity-select"), fn el -> click(el, option(label)) end)` selects the option (Wallaby 0.31.0 has no `select/3`; option selection uses `find/3` callback + `Query.option/1`); (2a) an oversized file (>5 MB) renders "File too large" at `p.text-error`; (2b) a non-CSV file renders "Only CSV files are accepted" at `p.text-error`; (3) clicking "Import file" immediately after attaching does not crash the LiveView — browser JS may shield the submit while the entry is in-flight, spec guards either way; (4) spine — visit activity show → click `#activity-upload-link` → attach CSV → import → assert `#upload-result` → visit activity show → assert `#measurements-count` contains "Showing 1". All five are tagged `:e2e` and excluded from `mix test` by default; they require chromedriver (provided by #128).
-
-**#138 + #139 — TimescaleDB dropped; deployment path cost analysis (OKR 6):** #138 established that TimescaleDB is non-load-bearing: one `create_hypertable` call, zero analytics features used, five active workarounds imposed by chunk partitioning. Decision: drop TimescaleDB, move `raw_measurements` to plain Postgres with a B-tree index on `measured_at`. Self-referential FK and cross-table FK from `derived_measurement_sources` can now be restored. This lifts the self-hosted-DB constraint and makes AWS RDS/Aurora Postgres+PostGIS viable. This is a completed project-wide change, not a path-specific assumption.
-
-#139 cost-compared two paths at two scales (all estimates on-demand, eu-west-1):
-
-| | MVP — single app, no SLA | Enterprise — multi-service, RBAC, SLA |
-|---|---|---|
-| **Path B — Hetzner** | ~$5/month (CX22) | ~$20–25/month (CX32 + Authentik + Object Storage) |
-| **Full AWS lock-in** | ~$45/month (EC2 + RDS) | ~$47–137/month (EC2 + Aurora Serverless v2 + full managed stack) |
-
-RDS (db.t4g.small, ~$28/month) is the right AWS DB choice at MVP — Aurora's HA premium is not justified before a first uptime SLA. Upgrade to Aurora Serverless v2 at the first enterprise milestone. Path B wins on cost at both scales; the AWS path earns its premium when managed HA, compliance tooling, and Aurora auto-scaling offset Hetzner's manual ops burden. No AWS managed service beats its self-managed equivalent at current workload size. Full analysis in [`docs/deployment/README.md`](https://github.com/MockaSort-Studio/a2t-mrv/blob/main/docs/deployment/README.md).
 
 **#142 — TimescaleDB drop implemented (supersedes KR 6.2 self-hosted-DB constraint):** Migration `20260912000001` delivers the decision from #138. `raw_measurements` is now a plain Postgres table: simple primary key on `id` (not composite), unique index on `content_hash` alone (not `[content_hash, measured_at]`), BRIN index on `measured_at` for time-range and staleness-monitoring queries. The self-referential FK on `superseded_by` (@req: CRCF-26) and the cross-table FK from `derived_measurement_sources.source_id` (@req: CRCF-33) are now DB-enforced. `unique_constraint(:content_hash)` works correctly — duplicates return `{:error, changeset}` instead of raising `Ecto.ConstraintError` (@req: CRCF-28). `foreign_key_constraint(:activity_id)` uses exact-name match — `match: :suffix` workaround removed (@req: CRCF-21). All measurement test suites switched to `async: true`. The self-hosted-DB constraint recorded at KR 6.2 is superseded: AWS RDS/Aurora Postgres+PostGIS is now fully viable.
