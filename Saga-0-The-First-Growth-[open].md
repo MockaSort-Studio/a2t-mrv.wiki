@@ -88,6 +88,7 @@ erDiagram
 | [OKR 3 — Admin Visibility #4](https://github.com/MockaSort-Studio/a2t-mrv/issues/4) | [KR 3.1 #11](https://github.com/MockaSort-Studio/a2t-mrv/issues/11) Admin dashboard lists all projects with key metadata | ⬜ Open |
 | | [KR 3.2 #12](https://github.com/MockaSort-Studio/a2t-mrv/issues/12) Admin can browse all measurement records with provenance via UI | ⬜ Open |
 | | [KR 3.3 #13](https://github.com/MockaSort-Studio/a2t-mrv/issues/13) Every measurement traceable to its parent project | ⬜ Open |
+| [OKR 4 — Authentication & Access Control #61](https://github.com/MockaSort-Studio/a2t-mrv/issues/61) | [KR 4.1 #179](https://github.com/MockaSort-Studio/a2t-mrv/issues/179) Admin flag in authenticated session; admin routes gated | ⬜ Open |
 | [OKR 6 — Production infrastructure #83](https://github.com/MockaSort-Studio/a2t-mrv/issues/83) | [KR 6.1 #84](https://github.com/MockaSort-Studio/a2t-mrv/issues/84) AWS compute/network/storage provisioned entirely from portable IaC | ✅ Done |
 | | [KR 6.2 #85](https://github.com/MockaSort-Studio/a2t-mrv/issues/85) livedata runs on the VM via a devenv-built container, with self-hosted Postgres/PostGIS/TimescaleDB, reachable over HTTPS, auto-deployed on push | ✅ Done |
 | [OKR 7 — Browser-level e2e coverage #125](https://github.com/MockaSort-Studio/a2t-mrv/issues/125) | [KR 7.1 #126](https://github.com/MockaSort-Studio/a2t-mrv/issues/126) A browser test harness drives the app from a clean devenv shell | ✅ Done |
